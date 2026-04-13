@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente Inteligente de Smoothies - Ebook Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@18.2.0",
+                "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+                "lucide-react": "https://esm.sh/lucide-react@0.292.0"
+            }
+        }
+    </script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .recipe-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useMemo } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            CheckCircle2, AlertCircle, RefreshCw, Heart, 
+            ChevronDown, Beaker, ShoppingBasket, X, Sparkles, Utensils, BookOpen
+        } from 'lucide-react';
+
+        // --- BASE DE DATOS DE RECETAS CON METADATA DEL EBOOK ---
+        const RECIPES = [
+            { 
+                id: 1, title: "Tropical de Naranja y Banana", 
+                chapter: "Capítulo 1: Batidos Frutales Clásicos", page: 8,
+                ingredients: ["naranja", "banana", "leche", "yogur", "azúcar", "hielo"], 
+                instructions: "Licúa la leche, naranjas, banana, azúcar y yogur por 1 min. Agrega hielo y licúa de nuevo." 
+            },
+            { 
+                id: 2, title: "Energético de Banana", 
+                chapter: "Capítulo 1: Batidos Frutales Clásicos", page: 9,
+                ingredients: ["banana", "leche", "miel", "vainilla", "avena"], 
+                instructions: "Combina banana, leche, avena, miel y vainilla. Licúa hasta que quede suave." 
+            },
+            { 
+                id: 3, title: "Choco-Arándano Delicioso", 
+                chapter: "Capítulo 1: Batidos Frutales Clásicos", page: 10,
+                ingredients: ["cacao", "leche", "arándano", "azúcar", "hielo"], 
+                instructions: "Disuelve cacao, licúa con leche, arándanos, azúcar y hielo por 45 seg." 
+            },
+            { 
+                id: 4, title: "Banana y Frutas del Paraíso", 
+                chapter: "Capítulo 1: Batidos Frutales Clásicos", page: 11,
+                ingredients: ["fresa", "banana", "durazno", "manzana", "helado", "hielo", "leche"], 
+                instructions: "Licúa frutas y helado. Agrega hielo y leche, licúa nuevamente." 
+            },
+            { 
+                id: 5, title: "Refrescante de Kiwi y Banana", 
+                chapter: "Capítulo 1: Batidos Frutales Clásicos", page: 12,
+                ingredients: ["kiwi", "banana", "naranja", "frutos rojos", "yogur", "leche de soya", "azúcar"], 
+                instructions: "Mezcla kiwis, banana, naranja, frutos rojos, yogur y leche de soya. Añade azúcar." 
+            },
+            { 
+                id: 6, title: "Cremoso de Banana y Frutos Rojos", 
+                chapter: "Capítulo 2: Batidos Nutritivos y Energéticos", page: 14,
+                ingredients: ["leche", "banana", "fresa", "yogur", "miel"], 
+                instructions: "En una licuadora, combina la leche, la banana, las fresas, el yogur y la miel. Licúa hasta que la mezcla quede suave." 
+            },
+            { 
+                id: 7, title: "Dulce de Tarta de Manzana", 
+                chapter: "Capítulo 2: Batidos Nutritivos y Energéticos", page: 15,
+                ingredients: ["manzana", "leche", "yogur", "avena", "miel", "vainilla"], 
+                instructions: "Licúa la manzana (sin semillas), leche, yogur, avena, miel y vainilla hasta obtener una consistencia cremosa." 
+            },
+            { 
+                id: 8, title: "Helado de Durazno Cremoso", 
+                chapter: "Capítulo 2: Batidos Nutritivos y Energéticos", page: 16,
+                ingredients: ["durazno", "helado", "leche de soya", "jugo de naranja"], 
+                instructions: "Combina los duraznos, el helado, la leche de soya y el jugo de naranja. Licúa hasta obtener una mezcla suave." 
+            },
+            { 
+                id: 9, title: "Tropical de Papaya y Leche Dulce", 
+                chapter: "Capítulo 2: Batidos Nutritivos y Energéticos", page: 17,
+                ingredients: ["papaya", "leche", "miel", "hielo"], 
+                instructions: "Licúa la papaya con la leche y la miel. Agrega el hielo y licúa hasta que esté refrescante." 
+            },
+            { 
+                id: 10, title: "Vibrante de Kiwi y Banana", 
+                chapter: "Capítulo 2: Batidos Nutritivos y Energéticos", page: 18,
+                ingredients: ["kiwi", "banana", "arándano", "yogur", "hielo", "miel"], 
+                instructions: "Combina kiwis, bananas congeladas, arándanos, yogur, hielo y miel. Licúa hasta que quede suave." 
+            }
+        ];
+
+        const INGREDIENT_DB = [
+            { id: "banana", label: "Banana 🍌", type: "fruta" },
+            { id: "fresa", label: "Fresa 🍓" , type: "fruta" },
+            { id: "naranja", label: "Naranja 🍊", type: "fruta" },
+            { id: "manzana", label: "Manzana 🍎", type: "fruta" },
+            { id: "durazno", label: "Durazno 🍑", type: "fruta" },
+            { id: "kiwi", label: "Kiwi 🥝", type: "fruta" },
+            { id: "arándano", label: "Arándano 🫐", type: "fruta" },
+            { id: "papaya", label: "Papaya 🥭", type: "fruta" },
+            { id: "frutos rojos", label: "Mix Frutos Rojos 🍒", type: "fruta" },
+            { id: "leche", label: "Leche 🥛", type: "base" },
+            { id: "leche de soya", label: "Leche de Soya 🥛", type: "base" },
+            { id: "yogur", label: "Yogur natural 🥣", type: "base" },
+            { id: "helado", label: "Helado de Vainilla 🍨", type: "base" },
+            { id: "jugo de naranja", label: "Jugo de Naranja 🧃", type: "base" },
+            { id: "azúcar", label: "Azúcar 🍚", type: "extra" },
+            { id: "miel", label: "Miel 🍯", type: "extra" },
+            { id: "vainilla", label: "Vainilla 🌼", type: "extra" },
+            { id: "cacao", label: "Cacao / Chocolate 🍫", type: "extra" },
+            { id: "avena", label: "Avena 🌾", type: "extra" },
+            { id: "hielo", label: "Hielo 🧊", type: "extra" },
+        ];
+
+        function App() {
+            const [pantry, setPantry] = useState([]);
+            const [favorites, setFavorites] = useState([]);
+            const [expandedRecipe, setExpandedRecipe] = useState(null);
+
+            useEffect(() => {
+                const sP = localStorage.getItem('smoothie_v4_p');
+                const sF = localStorage.getItem('smoothie_v4_f');
+                if (sP) setPantry(JSON.parse(sP));
+                if (sF) setFavorites(JSON.parse(sF));
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('smoothie_v4_p', JSON.stringify(pantry));
+                localStorage.setItem('smoothie_v4_f', JSON.stringify(favorites));
+            }, [pantry, favorites]);
+
+            const toggleIngredient = (id) => {
+                setPantry(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+            };
+
+            const categorizedResults = useMemo(() => {
+                if (pantry.length === 0) return { complete: [], partial: [], adapted: [] };
+
+                const complete = [];
+                const partial = [];
+                const adapted = [];
+
+                RECIPES.forEach(recipe => {
+                    const has = recipe.ingredients.filter(i => pantry.includes(i));
+                    const missing = recipe.ingredients.filter(i => !pantry.includes(i));
+
+                    if (missing.length === 0) {
+                        complete.push({ ...recipe, type: 'COMPLETE' });
+                    } else if (missing.length <= 2) {
+                        partial.push({ ...recipe, type: 'PARTIAL', missing });
+                    } else if (has.length >= 2) {
+                        adapted.push({ ...recipe, type: 'ADAPTED', has });
+                    }
+                });
+
+                return { complete, partial, adapted };
+            }, [pantry]);
+
+            const hasAnyResult = categorizedResults.complete.length > 0 || 
+                               categorizedResults.partial.length > 0 || 
+                               categorizedResults.adapted.length > 0;
+
+            const RecipeCard = ({ recipe, type }) => {
+                const isExpanded = expandedRecipe === `${type}-${recipe.id}`;
+                const isFav = favorites.includes(recipe.id);
+
+                const statusStyles = {
+                    COMPLETE: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', label: 'Receta Completa', icon: <CheckCircle2 size={16}/> },
+                    PARTIAL: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700', label: 'Casi Lista', icon: <AlertCircle size={16}/> },
+                    ADAPTED: { bg: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-700', label: 'Versión Adaptable', icon: <RefreshCw size={16}/> }
+                };
+
+                const style = statusStyles[type];
+
+                return (
+                    <div className={`recipe-card bg-white rounded-2xl border ${style.border} overflow-hidden mb-4 shadow-sm hover:shadow-md animate-fade-in`}>
+                        <div className="p-4">
+                            <div className="flex justify-between items-start">
+                                <div className="flex-1">
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${style.bg} ${style.text} mb-2`}>
+                                        {style.icon} {style.label}
+                                    </span>
+                                    <h3 className="text-lg font-black text-slate-800 leading-tight">
+                                        {type === 'ADAPTED' ? `Smoothie Personalizado (${recipe.title})` : recipe.title}
+                                    </h3>
+                                </div>
+                                <button onClick={() => setFavorites(f => f.includes(recipe.id) ? f.filter(id => id !== recipe.id) : [...f, recipe.id])}
+                                    className={`p-2 rounded-xl transition-colors ${isFav ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-300'}`}>
+                                    <Heart size={20} className={isFav ? 'fill-current' : ''} />
+                                </button>
+                            </div>
+
+                            <div className="mt-3 space-y-2">
+                                {type === 'PARTIAL' && (
+                                    <div className="bg-amber-100/50 p-3 rounded-xl border border-amber-100">
+                                        <p className="text-xs font-bold text-amber-800 flex items-center gap-1">👉 Te falta:</p>
+                                        <div className="flex flex-wrap gap-1 mt-1">
+                                            {recipe.missing.map(m => (
+                                                <span key={m} className="text-xs font-semibold bg-white px-2 py-0.5 rounded-md text-amber-700 border border-amber-200">
+                                                    {INGREDIENT_DB.find(i => i.id === m)?.label || m}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {type === 'ADAPTED' && (
+                                    <div className="bg-sky-100/50 p-3 rounded-xl border border-sky-100">
+                                        <p className="text-xs font-bold text-sky-800">👉 Versión adaptada con lo que tienes:</p>
+                                        <div className="flex flex-wrap gap-1 mt-1">
+                                            {recipe.has.map(h => (
+                                                <span key={h} className="text-xs font-semibold bg-white px-2 py-0.5 rounded-md text-sky-700 border border-sky-200">
+                                                    {INGREDIENT_DB.find(i => i.id === h)?.label || h}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {type === 'COMPLETE' && (
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                        {recipe.ingredients.map(ing => (
+                                            <span key={ing} className="text-[11px] font-medium bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-md">
+                                                {INGREDIENT_DB.find(i => i.id === ing)?.label || ing}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <button 
+                                onClick={() => setExpandedRecipe(isExpanded ? null : `${type}-${recipe.id}`)}
+                                className="w-full mt-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-600 text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all"
+                            >
+                                {isExpanded ? 'Ocultar detalles' : 'Ver preparación y fuente'}
+                                <ChevronDown size={16} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                            </button>
+
+                            <div className={`transition-all duration-300 overflow-hidden ${isExpanded ? 'max-h-[500px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
+                                <div className="space-y-4">
+                                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 italic text-sm text-slate-600 leading-relaxed">
+                                        {type === 'ADAPTED' && <p className="mb-2 font-bold not-italic text-indigo-600">Basado en la receta original: {recipe.title}</p>}
+                                        {recipe.instructions}
+                                    </div>
+                                    
+                                    {/* METADATA DEL EBOOK */}
+                                    <div className="flex flex-col gap-1 p-4 bg-indigo-50/30 rounded-2xl border border-indigo-100 border-dashed">
+                                        <div className="flex items-center gap-2 text-indigo-700 font-bold text-xs uppercase tracking-wider">
+                                            <BookOpen size={14} /> Fuente del Ebook
+                                        </div>
+                                        <p className="text-[13px] text-slate-600 font-medium">Basado en el ebook Smoothies para Todos</p>
+                                        <div className="flex gap-4 mt-1 text-[11px] font-bold text-slate-400">
+                                            <span>{recipe.chapter}</span>
+                                            <span className="bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded">Página {recipe.page}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto px-4 py-8 md:px-0">
+                    <header className="mb-8 text-center">
+                        <div className="inline-flex p-3 bg-indigo-600 rounded-2xl shadow-lg shadow-indigo-200 mb-4">
+                            <Beaker className="text-white" size={32} />
+                        </div>
+                        <h1 className="text-3xl font-black text-slate-800 leading-none tracking-tight">Alquimista <span className="text-indigo-600">Smart</span></h1>
+                        <p className="text-slate-500 mt-2 font-medium">Motor de búsqueda oficial • Ebook Edition</p>
+                    </header>
+
+                    <section className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 mb-8">
+                        <div className="flex justify-between items-center mb-6">
+                            <h2 className="font-bold text-slate-800 flex items-center gap-2 text-lg">
+                                <ShoppingBasket size={22} className="text-indigo-500" /> Mi Despensa
+                            </h2>
+                            {pantry.length > 0 && (
+                                <button onClick={() => setPantry([])} className="text-xs font-bold text-rose-500 bg-rose-50 px-3 py-1.5 rounded-xl">Limpiar</button>
+                            )}
+                        </div>
+
+                        <div className="space-y-6">
+                            {['fruta', 'base', 'extra'].map(group => (
+                                <div key={group}>
+                                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-1">
+                                        {group === 'fruta' ? 'Frutas' : group === 'base' ? 'Líquidos y Bases' : 'Extras y Dulces'}
+                                    </h3>
+                                    <div className="flex flex-wrap gap-2">
+                                        {INGREDIENT_DB.filter(i => i.type === group).map(ing => (
+                                            <button 
+                                                key={ing.id}
+                                                onClick={() => toggleIngredient(ing.id)}
+                                                className={`px-4 py-2 rounded-2xl text-sm font-bold border transition-all active:scale-95
+                                                    ${pantry.includes(ing.id) 
+                                                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' 
+                                                        : 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300'}`}
+                                            >
+                                                {ing.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+
+                    <section className="space-y-10">
+                        {pantry.length > 0 ? (
+                            <>
+                                {categorizedResults.complete.length > 0 && (
+                                    <div>
+                                        <h2 className="text-xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                                            <CheckCircle2 className="text-emerald-500" size={24}/> Recetas Completas
+                                        </h2>
+                                        {categorizedResults.complete.map(r => <RecipeCard key={r.id} recipe={r} type="COMPLETE" />)}
+                                    </div>
+                                )}
+
+                                {categorizedResults.partial.length > 0 && (
+                                    <div>
+                                        <h2 className="text-xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                                            <AlertCircle className="text-amber-500" size={24}/> Casi Completas
+                                        </h2>
+                                        {categorizedResults.partial.map(r => <RecipeCard key={r.id} recipe={r} type="PARTIAL" />)}
+                                    </div>
+                                )}
+
+                                {categorizedResults.adapted.length > 0 && (
+                                    <div>
+                                        <h2 className="text-xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                                            <RefreshCw className="text-sky-500" size={24}/> Versiones Adaptadas
+                                        </h2>
+                                        {categorizedResults.adapted.map(r => <RecipeCard key={r.id} recipe={r} type="ADAPTED" />)}
+                                    </div>
+                                )}
+
+                                {!hasAnyResult && (
+                                    <div className="text-center py-16 bg-white rounded-3xl border-2 border-dashed border-slate-200 p-8">
+                                        <Utensils className="text-amber-500 mx-auto mb-4" size={40}/>
+                                        <p className="text-slate-800 font-bold text-lg leading-snug">No hay recetas exactas con esos ingredientes.</p>
+                                        <p className="text-slate-400 text-sm mt-2">Intenta marcar ingredientes base como leche o yogur.</p>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <div className="text-center py-20 opacity-30">
+                                <Sparkles size={48} className="mx-auto mb-4 text-slate-300" />
+                                <p className="font-bold text-slate-400 italic">Selecciona ingredientes para activar el sistema</p>
+                            </div>
+                        )}
+                    </section>
+
+                    <footer className="mt-16 text-center border-t border-slate-200 pt-8 pb-12">
+                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                            Official Digital Asset • Smoothies para Todos v4.0
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
